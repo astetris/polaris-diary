@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ポラリス - 共有日記</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#1e1b4b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ポラリス">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+  <!-- 1. 起動時ロック画面（パスコード＆生体認証） -->
+  <div id="lock-screen" class="overlay-screen hidden">
+    <div style="font-size:36px; margin-bottom:6px;">✦</div>
+    <h2 style="margin:0 0 6px;">ポラリス</h2>
+    <p id="lock-msg" style="margin:0; font-size:13px; color:#cbd5e1;">パスコードを入力してください</p>
+    <div class="pin-dots">
+      <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+    </div>
+    <div class="keypad">
+      <button class="key-btn" data-key="1">1</button>
+      <button class="key-btn" data-key="2">2</button>
+      <button class="key-btn" data-key="3">3</button>
+      <button class="key-btn" data-key="4">4</button>
+      <button class="key-btn" data-key="5">5</button>
+      <button class="key-btn" data-key="6">6</button>
+      <button class="key-btn" data-key="7">7</button>
+      <button class="key-btn" data-key="8">8</button>
+      <button class="key-btn" data-key="9">9</button>
+      <button class="key-btn" id="bio-unlock-btn" style="font-size:18px;">🔐</button>
+      <button class="key-btn" data-key="0">0</button>
+      <button class="key-btn" data-key="del" style="font-size:18px;">⌫</button>
+    </div>
+  </div>
+
+  <!-- 2. ログイン画面 -->
+  <div id="auth-screen" class="overlay-screen hidden">
+    <div class="card" style="width:100%; max-width:360px;">
+      <div style="font-size:42px; margin-bottom:8px;">✦</div>
+      <h1 style="margin:0 0 6px; font-size:24px;">ポラリス</h1>
+      <p style="margin:0 0 20px; font-size:13px; color:#cbd5e1;">2人の毎日と予定を残す共有日記</p>
+      <button id="google-login-btn" class="btn btn-primary" style="margin-bottom:14px;">Googleアカウントでログイン</button>
+      <div style="font-size:12px; color:#94a3b8; margin-bottom:10px;">またはメールアドレス</div>
+      <input id="auth-email" class="input" type="email" placeholder="メールアドレス">
+      <input id="auth-pass" class="input" type="password" placeholder="パスワード（6文字以上）">
+      <div style="display:flex; gap:8px;">
+        <button id="email-login-btn" class="btn btn-sub">ログイン</button>
+        <button id="email-signup-btn" class="btn btn-sub">新規登録</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. メインアプリ画面 -->
+  <div id="main-app" class="hidden">
+    <header class="app-header">
+      <button id="open-group-btn" class="group-switcher">
+        <span>✦</span>
+        <span id="current-group-name">グループを選択</span>
+        <span style="font-size:11px;">▼</span>
+      </button>
+      <div style="display:flex; gap:8px;">
+        <button id="quick-lock-btn" class="icon-btn hidden" title="ロック">🔒</button>
+        <button id="open-settings-btn" class="icon-btn" title="設定">⚙️</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- グループ未所属ガイド -->
+      <div id="no-group-banner" class="card hidden" style="text-align:center;">
+        <p style="margin:0 0 12px;">まずは恋人や友達との共有グループを作成するか、招待コードで参加しましょう。</p>
+        <button id="banner-open-group-btn" class="btn btn-primary">グループを作成 / 参加</button>
+      </div>
+
+      <!-- カレンダー -->
+      <section class="card" id="calendar-section">
+        <div class="cal-header">
+          <button id="prev-month-btn" class="icon-btn">‹</button>
+          <div id="cal-month-title" class="cal-title">2026年12月</div>
+          <button id="next-month-btn" class="icon-btn">›</button>
+        </div>
+        <div class="cal-weekdays">
+          <div style="color:#fda4af;">日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div style="color:#93c5fd;">土</div>
+        </div>
+        <div id="cal-grid" class="cal-grid"></div>
+      </section>
+
+      <!-- 選択中の日付エリア -->
+      <section id="day-detail-section">
+        <div class="section-title">
+          <span id="selected-date-label">2026年12月19日</span>
+          <span style="font-size:11px;">●日記 / ●予定</span>
+        </div>
+
+        <!-- その日の予定 -->
+        <div id="events-list"></div>
+
+        <!-- その日の日記タイムライン -->
+        <div id="diaries-list"></div>
+      </section>
+    </main>
+
+    <!-- 新規投稿FAB -->
+    <button id="open-post-btn" class="fab">＋</button>
+  </div>
+
+  <!-- モーダル1：日記・予定の投稿 -->
+  <div id="post-modal" class="modal hidden">
+    <div class="modal-sheet">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0;" id="post-modal-date">投稿する</h3>
+        <button class="icon-btn close-modal-btn">✕</button>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" data-post-tab="diary">📖 日記を書く</button>
+        <button class="tab-btn" data-post-tab="event">📅 予定を入れる</button>
+      </div>
+
+      <!-- 日記フォーム -->
+      <div id="form-diary">
+        <textarea id="diary-text-input" rows="4" placeholder="今日の出来事や気持ちを書いてね..."></textarea>
+        <div style="display:flex; gap:8px; margin-bottom:10px; align-items:center;">
+          <input id="diary-music-input" class="input" style="margin:0;" placeholder="曲のリンク (YouTube / ニコニコ / Spotify / LINE等)">
+          <button id="paste-music-btn" class="btn btn-sub btn-sm" style="white-space:nowrap;">📋貼付</button>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label class="btn btn-sub btn-sm" style="display:inline-block;">
+            📷 画像を添付
+            <input id="diary-image-input" type="file" accept="image/*" class="hidden">
+          </label>
+          <span id="image-status" style="font-size:12px; color:var(--text-sub); margin-left:8px;"></span>
+          <img id="diary-image-preview" class="diary-img hidden" alt="preview">
+        </div>
+        <button id="submit-diary-btn" class="btn btn-primary">日記を投稿する</button>
+      </div>
+
+      <!-- 予定フォーム -->
+      <div id="form-event" class="hidden">
+        <input id="event-title-input" class="input" placeholder="予定のタイトル（例：カフェデート）">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div>
+            <label style="font-size:11px; color:var(--text-sub);">開始時刻</label>
+            <input id="event-start-input" class="input" type="time" value="12:00">
+          </div>
+          <div>
+            <label style="font-size:11px; color:var(--text-sub);">終了時刻</label>
+            <input id="event-end-input" class="input" type="time" value="14:00">
+          </div>
+        </div>
+        <textarea id="event-memo-input" rows="2" placeholder="メモ・場所など（任意）"></textarea>
+        <button id="submit-event-btn" class="btn btn-primary">予定を追加する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル2：グループ管理・切り替え -->
+  <div id="group-modal" class="modal hidden">
+    <div class="modal-sheet">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0;">共有グループ</h3>
+        <button class="icon-btn close-modal-btn">✕</button>
+      </div>
+      <div id="group-list" style="margin-bottom:16px;"></div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <div style="font-weight:700; font-size:14px; margin-bottom:8px;">新しいグループを作成</div>
+        <div style="display:flex; gap:8px;">
+          <input id="new-group-name" class="input" style="margin:0;" placeholder="例：2人の交換日記">
+          <button id="create-group-btn" class="btn btn-primary btn-sm" style="white-space:nowrap;">作成</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:700; font-size:14px; margin-bottom:8px;">招待コードで参加</div>
+        <div style="display:flex; gap:8px;">
+          <input id="join-group-code" class="input" style="margin:0;" placeholder="6桁の招待コード">
+          <button id="join-group-btn" class="btn btn-sub btn-sm" style="white-space:nowrap;">参加</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル3：設定（プロフィール・共有背景・ロック） -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-sheet">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3 style="margin:0;">設定</h3>
+        <button class="icon-btn close-modal-btn">✕</button>
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <div style="font-weight:700; margin-bottom:8px;">👤 自分のプロフィール</div>
+        <input id="profile-name-input" class="input" placeholder="表示名">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+          <span style="font-size:13px;">テーマカラー：</span>
+          <input id="profile-color-input" type="color" value="#818cf8" style="width:44px; height:32px; border:none; background:none;">
+        </div>
+        <button id="save-profile-btn" class="btn btn-primary btn-sm">プロフィール保存</button>
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <div style="font-weight:700; margin-bottom:4px;">🎨 グループ共有の背景</div>
+        <div style="font-size:11px; color:var(--text-sub); margin-bottom:8px;">変更すると今のグループ全員の画面に反映されます</div>
+        <div class="bg-grid" id="bg-preset-grid"></div>
+        <label class="btn btn-sub btn-sm" style="display:inline-block; margin-top:6px;">
+          🖼️ 好きな画像を背景にする
+          <input id="custom-bg-input" type="file" accept="image/*" class="hidden">
+        </label>
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <div style="font-weight:700; margin-bottom:8px;">🔒 アプリロック（この端末用）</div>
+        <div style="display:flex; gap:8px; margin-bottom:8px;">
+          <input id="set-pin-input" class="input" type="password" inputmode="numeric" maxlength="4" style="margin:0;" placeholder="4桁のパスコード">
+          <button id="save-pin-btn" class="btn btn-primary btn-sm" style="white-space:nowrap;">設定</button>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="enable-bio-btn" class="btn btn-sub btn-sm">生体認証（Face ID / 指紋）を登録</button>
+          <button id="clear-pin-btn" class="btn btn-danger btn-sm">ロック解除（OFF）</button>
+        </div>
+      </div>
+
+      <button id="logout-btn" class="btn btn-danger">ログアウト</button>
+    </div>
+  </div>
+
+  <!-- Firebase SDK & メインロジック -->
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
